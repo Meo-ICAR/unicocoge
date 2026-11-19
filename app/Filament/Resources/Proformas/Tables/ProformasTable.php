@@ -25,7 +25,12 @@ class ProformasTable
     {
         return $table
             ->paginated([25, 50, 100, 1000])
+            ->defaultSort('sended_at', 'desc')
             ->columns([
+                TextColumn::make('sended_at')
+                    ->label('Data')
+                    ->date()
+                    ->sortable(),
                 TextColumn::make('emailsubject')
                     ->label('Proforma')
                     ->sortable()
