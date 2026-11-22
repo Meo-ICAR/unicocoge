@@ -13,10 +13,11 @@ use NeuronAI\Chat\Messages\ContentBlocks\ImageContent;
 use NeuronAI\Chat\Messages\ContentBlocks\TextContent;
 use NeuronAI\Chat\Messages\UserMessage;
 use NeuronAI\Providers\AIProviderInterface;
-use NeuronAI\Providers\Anthropic\Anthropic;
+use Unico\Core\Ai\Neuron\RecordingAnthropic;
 use RuntimeException;
 use Smalot\PdfParser\Parser;
 use Throwable;
+use Unico\Core\Documents\MarkitdownConverter;
 
 /**
  * Legge il dettaglio delle pratiche di una banca. Prima si prova con i modelli noti (regex sul testo di PDF e TXT, intestazioni dei fogli
@@ -213,9 +214,22 @@ class LettoreProformaBanca
      */
     protected function leggiConAi(string $contenuto, string $mime): array
     {
-        $blocco = str_starts_with($mime, 'image/')
-            ? new ImageContent(base64_encode($contenuto), SourceType::BASE64, $mime)
-            : new FileContent(base64_encode($contenuto), SourceType::BASE64, $mime ?: 'application/pdf');
+        $nomeConvertibile = MarkitdownConverter::nameForMime($mime);
+
+        // Word, OpenDocument, HTML...: l'API non li legge, si converte in Markdown con markitdown e si manda il testo.
+        if ($nomeConvertibile !== null) {
+            $markdown = MarkitdownConverter::make()->toMarkdown($contenuto, $nomeConvertibile);
+
+            if ($markdown === null) {
+                throw new RuntimeException("Formato non leggibile ({$mime}).");
+            }
+
+            $blocco = new TextContent("Contenuto del documento (convertito in Markdown):\n\n".$markdown);
+        } else {
+            $blocco = str_starts_with($mime, 'image/')
+                ? new ImageContent(base64_encode($contenuto), SourceType::BASE64, $mime)
+                : new FileContent(base64_encode($contenuto), SourceType::BASE64, $mime ?: 'application/pdf');
+        }
 
         $elenco = Agent::make()
             ->setAiProvider($this->provider())
@@ -246,6 +260,6 @@ class LettoreProformaBanca
             throw new RuntimeException('Chiave API Anthropic mancante: imposta ANTHROPIC_API_KEY nel file .env');
         }
 
-        return new Anthropic(key: (string) $key, model: (string) env('ANTHROPIC_MODEL', 'claude-sonnet-4-6'), max_tokens: 8192);
+        return new RecordingAnthropic(usageSource: 'neuron:LettoreProformaBanca', key: (string) $key, model: (string) env('ANTHROPIC_MODEL', 'claude-sonnet-4-6'), max_tokens: 8192);
     }
 }
