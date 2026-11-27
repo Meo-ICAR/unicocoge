@@ -8,6 +8,7 @@ use App\Models\Pratica;
 use App\Models\Proforma;
 use App\Models\Provvigione;
 use App\Models\User;
+use App\Services\ProformaBanca\CartelleProformaSharePoint;
 use App\Services\ProformaBanca\ElencoProformaBanca;
 use App\Services\ProformaBanca\EsitoImportProformaBanca;
 use App\Services\ProformaBanca\ImportaProformaBanca;
@@ -18,6 +19,7 @@ use Database\Seeders\ProformaBancaDocumentTypeSeeder;
 use Database\Seeders\ProvvigioniStatoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Excel as ExcelWriter;
@@ -39,6 +41,11 @@ class ImportaProformaBancaTest extends TestCase
     {
         parent::setUp();
 
+        // I documenti dei test non vanno nelle cartelle vere di storage (create dal web server, non scrivibili da chi lancia i test).
+        Storage::fake('local');
+        Storage::fake('public');
+        Storage::fake((string) config('unico-core.documents_disk'));
+
         $this->seed([ProvvigioniStatoSeeder::class, ProformaBancaDocumentTypeSeeder::class]);
         DB::table('clientis')->insert(['name' => 'Banca Alfa', 'piva' => '01234567890']);
     }
@@ -52,9 +59,9 @@ class ImportaProformaBancaTest extends TestCase
         ]));
     }
 
-    private function importa(string $csv): EsitoImportProformaBanca
+    private function importa(string $csv, string $nomeFile = 'banca.csv'): EsitoImportProformaBanca
     {
-        return app(ImportaProformaBanca::class)->importa($csv, 'banca.csv', 'text/csv', '2026-10-28');
+        return app(ImportaProformaBanca::class)->importa($csv, $nomeFile, 'text/csv', '2026-10-28');
     }
 
     public function test_matching_amounts_store_the_document_update_the_bank_code_and_create_the_proforma(): void
@@ -118,7 +125,7 @@ class ImportaProformaBancaTest extends TestCase
 
         $this->expectException(RuntimeException::class);
 
-        $this->importa("Pratica;Codice fiscale;Provvigione\nBK-77;RSSMRA80A01H501U;150,00\n");
+        $this->importa("Pratica;Codice fiscale;Provvigione\nBK-77;RSSMRA80A01H501U;150,00\n", 'estratto.csv');
     }
 
     public function test_the_same_file_is_not_stored_twice_among_the_bank_documents(): void
@@ -165,10 +172,8 @@ class ImportaProformaBancaTest extends TestCase
 
     public function test_the_bank_folders_are_created_under_proforma_for_active_non_dummy_banks_only(): void
     {
-        DB::table('clientis')->insert([
-            ['name' => 'Banca Spenta', 'piva' => '01234567891', 'is_active' => false],
-            ['name' => 'Banca Finta', 'piva' => '01234567892', 'is_dummy' => true],
-        ]);
+        DB::table('clientis')->insert(['name' => 'Banca Spenta', 'piva' => '01234567891', 'is_active' => false]);
+        DB::table('clientis')->insert(['name' => 'Banca Finta', 'piva' => '01234567892', 'is_dummy' => true]);
         config(['unico-core.sharepoint.drive_id' => 'DRIVE1']);
 
         $graph = new class implements \Unico\Core\SharePoint\GraphTransport
@@ -202,7 +207,7 @@ class ImportaProformaBancaTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Impossibile dedurre la banca');
 
-        $this->importa("Pratica;Provvigione\nZZ1;10,00\n");
+        $this->importa("Pratica;Provvigione\nZZ1;10,00\n", 'estratto.csv');
     }
 
     public function test_images_are_read_by_the_ai_reader(): void
@@ -217,7 +222,7 @@ class ImportaProformaBancaTest extends TestCase
             }
         };
 
-        $esito = (new ImportaProformaBanca($lettore))->importa('immagine', 'dettaglio.png', 'image/png', '2026-10-28');
+        $esito = (new ImportaProformaBanca($lettore, app(CartelleProformaSharePoint::class)))->importa('immagine', 'dettaglio.png', 'image/png', '2026-10-28');
 
         $this->assertTrue($esito->ok());
         $this->assertSame('dettaglio.png', $esito->documento->name);
@@ -259,7 +264,7 @@ class ImportaProformaBancaTest extends TestCase
             {
                 return [new RigaProformaBanca(646.8, 'S062644', null, 'Rizzo')];
             }
-        }))->importa('immagine', 'foto.jpeg', 'image/jpeg', '2026-10-28');
+        }, app(CartelleProformaSharePoint::class)))->importa('immagine', 'foto.jpeg', 'image/jpeg', '2026-10-28');
 
         $this->assertTrue($esito->ok());
         $this->assertSame(1, $esito->abbinate);
@@ -280,7 +285,7 @@ class ImportaProformaBancaTest extends TestCase
                     new RigaProformaBanca(-1916.64, '5053880', null, 'STORNO BUZZERIO', 'ARMANDO'),
                 ];
             }
-        }))->importa('immagine', 'foto.jpeg', 'image/jpeg', '2026-10-28');
+        }, app(CartelleProformaSharePoint::class)))->importa('immagine', 'foto.jpeg', 'image/jpeg', '2026-10-28');
 
         $this->assertSame(2, $esito->abbinate);
         $this->assertCount(1, $esito->difformita);
@@ -300,7 +305,7 @@ class ImportaProformaBancaTest extends TestCase
             }
         };
 
-        return (new ImportaProformaBanca($lettore))->importa('x', 'foto.jpeg', 'image/jpeg', '2026-10-28');
+        return (new ImportaProformaBanca($lettore, app(CartelleProformaSharePoint::class)))->importa('x', 'foto.jpeg', 'image/jpeg', '2026-10-28');
     }
 
     public function test_a_reversal_of_a_paid_commission_matches_the_negative_active_row(): void
@@ -350,7 +355,7 @@ class ImportaProformaBancaTest extends TestCase
         $this->assertSame('5053880', Pratica::where('codice_pratica', 'QT7011')->value('codice_pratica_banca'));
     }
 
-    public function test_a_reversal_already_registered_and_no_longer_active_is_not_duplicated(): void
+    public function test_a_reversal_already_registered_is_matched_whatever_its_state_and_not_duplicated(): void
     {
         $this->pratica('QT1', 'RSSMRA80A01H501U', 'Rossi', '100.00', 'Mario');
         $this->pratica('QT7011', 'BZZRND60A01H501X', 'ARMANDO', '1916.64', 'BUZZERIO');
@@ -364,8 +369,9 @@ class ImportaProformaBancaTest extends TestCase
             new RigaProformaBanca(-1916.64, '5053880', null, 'STORNO BUZZERIO', 'ARMANDO'),
         ]);
 
-        $this->assertFalse($esito->ok());
-        $this->assertStringContainsString('già registrato', $esito->difformita[0]);
+        // Dal 3/11 l'abbinamento ignora lo stato (così il file si può ricaricare): lo storno già registrato, anche pagato, è una riga abbinata.
+        $this->assertTrue($esito->ok());
+        $this->assertSame(2, $esito->abbinate);
         $this->assertSame(1, Provvigione::where('id_pratica', 'QT7011')->where('importo', '<', 0)->count());
     }
 

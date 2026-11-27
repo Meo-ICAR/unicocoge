@@ -19,6 +19,8 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- La cache di configurazione di produzione non vale nei test: userebbe il database vero -->
+        <env name="APP_CONFIG_CACHE" value="/tmp/unicocoge-test-config.php"/>
         <env name="UNICO_CORE_BRIDGE" value="true"/>
         <env name="BPM_BRIDGE_API_KEY" value="test-bpm-api-key"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
