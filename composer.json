@@ -12,16 +12,17 @@
         "php": "^8.3",
         "dutchcodingcompany/filament-socialite": "^3.0",
         "filament/filament": "^5.6",
+        "inspector-apm/inspector-laravel": "^5.0",
         "laravel/framework": "^13.8",
         "laravel/socialite": "^5.24",
         "laravel/tinker": "^3.0",
+        "maatwebsite/excel": "^3.1|^4.0",
+        "meo-icar/unico-core": "dev-main",
         "neuron-core/neuron-ai": "^3.16",
         "pxlrbt/filament-excel": "^4.1",
         "smalot/pdfparser": "^2.12",
         "socialiteproviders/microsoft": "^4.7",
-        "socialiteproviders/microsoft-azure": "^5.2",
-        "maatwebsite/excel": "^3.1|^4.0",
-        "meo-icar/unico-core": "dev-main"
+        "socialiteproviders/microsoft-azure": "^5.2"
     },
     "require-dev": {
         "barryvdh/laravel-debugbar": "^4.3",
