@@ -6,7 +6,10 @@
                 "/usr/bin/php8.4",
                 "/var/www/html/unicocoge/artisan",
                 "boost:mcp"
-            ]
+            ],
+            "env": {
+                "APP_ENV": "local"
+            }
         }
     }
 }
