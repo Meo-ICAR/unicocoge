@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\SalesInvoices\Tables;
 
+use App\Exceptions\InvalidImportFormatException;
 use App\Filament\Actions\QuickExcelExportAction;
 use App\Filament\Exports\DynamicGroupExport;
 use App\Models\Client;
 use App\Models\Clienti;
 use App\Models\SalesInvoice;
-use App\Services\ProformaInvoiceMatchingService;
+use App\Services\InvoiceMatchingService;
+use App\Services\ReportingQueries;
 use App\Services\SalesInvoiceImportService;
 use App\Services\SalesInvoiceMatchingService;
 use Filament\Actions\Action;
@@ -176,6 +178,13 @@ class SalesInvoicesTable
                                 ->body("Importazione da {$filename} completata. Importate: {$results['imported']}, Aggiornate: {$results['updated']}, Errori: {$results['errors']}")
                                 ->success()
                                 ->send();
+                        } catch (InvalidImportFormatException $e) {
+                            Notification::make()
+                                ->title('Formato Excel non valido')
+                                ->body($e->getMessage())
+                                ->warning()
+                                ->persistent()
+                                ->send();
                         } catch (\Exception $e) {
                             Notification::make()
                                 ->title('Errore importazione Excel')
@@ -198,7 +207,7 @@ class SalesInvoicesTable
                             $matchService->matchClientisByVatNumber();
 
                             // Istituti (via proforma) e clienti (direttamente, dal codice fiscale della pratica)
-                            $risultati = app(\App\Services\InvoiceMatchingService::class)->matchVendite();
+                            $risultati = app(InvoiceMatchingService::class)->matchVendite();
                             $proformaResults = ['matched_proformas' => $risultati['istituto']['matched_proformas']];
                             $clienteResults = ['matched' => $risultati['cliente']['matched']];
 
@@ -221,7 +230,7 @@ class SalesInvoicesTable
                     ->color('info')
                     ->action(function () {
                         try {
-                            \App\Services\ReportingQueries::insertMissingProformas('Istituto');
+                            ReportingQueries::insertMissingProformas('Istituto');
 
                             \DB::statement("
                                 update provvigioni p

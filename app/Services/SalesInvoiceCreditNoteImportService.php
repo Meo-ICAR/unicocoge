@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Exceptions\InvalidImportFormatException;
+use App\Imports\RawArrayImport;
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\SalesInvoice;
@@ -69,7 +71,7 @@ class SalesInvoiceCreditNoteImportService
 
         try {
             // Read Excel file using Excel facade
-            $data = Excel::toArray(new \App\Imports\RawArrayImport, $actualFilePath);
+            $data = Excel::toArray(new RawArrayImport, $actualFilePath);
 
             if (empty($data) || empty($data[0])) {
                 throw new \Exception('Cannot read data from Excel file');
@@ -81,6 +83,8 @@ class SalesInvoiceCreditNoteImportService
             if (empty($headers)) {
                 throw new \Exception('Cannot read headers from file');
             }
+
+            ImportHeaderChecker::assert($headers, ImportHeaderChecker::SALES_INVOICE, 'le note di credito di vendita');
 
             // Clean headers - remove special characters and normalize
             $cleanHeaders = [];
@@ -113,6 +117,9 @@ class SalesInvoiceCreditNoteImportService
             $this->matchEntrataCommissionsToSalesInvoices();
 
             return $this->importResults;
+        } catch (InvalidImportFormatException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;

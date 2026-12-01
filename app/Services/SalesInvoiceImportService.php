@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Exceptions\InvalidImportFormatException;
+use App\Imports\RawArrayImport;
 use App\Models\Company;
 use App\Models\SalesInvoice;
 use Carbon\Carbon;
@@ -69,7 +71,7 @@ class SalesInvoiceImportService
 
         try {
             // Read Excel file using Excel facade
-            $data = Excel::toArray(new \App\Imports\RawArrayImport, $actualFilePath);
+            $data = Excel::toArray(new RawArrayImport, $actualFilePath);
 
             if (empty($data) || empty($data[0])) {
                 throw new \Exception('Cannot read data from Excel file');
@@ -81,6 +83,8 @@ class SalesInvoiceImportService
             if (empty($headers)) {
                 throw new \Exception('Cannot read headers from file');
             }
+
+            ImportHeaderChecker::assert($headers, ImportHeaderChecker::SALES_INVOICE, 'le fatture di vendita');
 
             // Clean headers - remove special characters and normalize
             $cleanHeaders = [];
@@ -111,6 +115,9 @@ class SalesInvoiceImportService
             ]);
 
             return $this->importResults;
+        } catch (InvalidImportFormatException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error importing sales invoices', [

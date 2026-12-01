@@ -2,15 +2,17 @@
 
 namespace App\Filament\Resources\PurchaseInvoices\Tables;
 
+use App\Exceptions\InvalidImportFormatException;
 use App\Filament\Actions\QuickExcelExportAction;
 use App\Filament\Exports\DynamicGroupExport;
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\Fornitore;
 use App\Models\PurchaseInvoice;
-use App\Services\ProformaPurchaseInvoiceMatchingService;
+use App\Services\InvoiceMatchingService;
 use App\Services\PurchaseInvoiceImportService;
 use App\Services\PurchaseInvoiceMatchingService;
+use App\Services\ReportingQueries;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -253,6 +255,13 @@ class PurchaseInvoicesTable
                                 ->body("Importazione da {$filename} completata. Importate: {$results['imported']}, Aggiornate: {$results['updated']}, Errori: {$results['errors']}")
                                 ->success()
                                 ->send();
+                        } catch (InvalidImportFormatException $e) {
+                            Notification::make()
+                                ->title('Formato Excel non valido')
+                                ->body($e->getMessage())
+                                ->warning()
+                                ->persistent()
+                                ->send();
                         } catch (\Exception $e) {
                             Notification::make()
                                 ->title('Errore importazione Excel')
@@ -275,7 +284,7 @@ class PurchaseInvoicesTable
                             $matchService->matchFornitoresByVatNumber();
 
                             // Step 2: abbina proforma ↔ purchase invoice
-                            $stats = app(\App\Services\InvoiceMatchingService::class)->matchAcquisti()['agente'];
+                            $stats = app(InvoiceMatchingService::class)->matchAcquisti()['agente'];
 
                             Notification::make()
                                 ->title('Riconciliazione completata')
@@ -296,7 +305,7 @@ class PurchaseInvoicesTable
                     ->color('info')
                     ->action(function () {
                         try {
-                            \App\Services\ReportingQueries::insertMissingProformas('Agente');
+                            ReportingQueries::insertMissingProformas('Agente');
 
                             \DB::statement("
                                 update provvigioni p
