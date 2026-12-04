@@ -13,10 +13,10 @@ use NeuronAI\Chat\Messages\ContentBlocks\ImageContent;
 use NeuronAI\Chat\Messages\ContentBlocks\TextContent;
 use NeuronAI\Chat\Messages\UserMessage;
 use NeuronAI\Providers\AIProviderInterface;
-use Unico\Core\Ai\Neuron\RecordingAnthropic;
 use RuntimeException;
 use Smalot\PdfParser\Parser;
 use Throwable;
+use Unico\Core\Ai\Neuron\RecordingAnthropic;
 use Unico\Core\Documents\MarkitdownConverter;
 
 /**
@@ -32,8 +32,8 @@ class LettoreProformaBanca
         'codice_fiscale' => ['codicefiscale', 'cf', 'codfisc', 'codicefiscalecliente'],
         'cognome' => ['cognome', 'cognomecliente'],
         'nome' => ['nome', 'nomecliente'],
-        'nominativo' => ['nominativo', 'cliente', 'intestatario', 'richiedente', 'denominazione'],
-        'importo' => ['provvigione', 'provvigioni', 'compenso', 'importoprovvigione', 'importocompenso', 'commissione', 'commissioni', 'importo', 'totale'],
+        'nominativo' => ['nominativo', 'nominativi', 'cliente', 'intestatario', 'richiedente', 'denominazione'],
+        'importo' => ['provvigione', 'provvigioni', 'extraprovvigione', 'compenso', 'compensidiintermediazione', 'importoprovvigione', 'importocompenso', 'commissione', 'commissioni', 'importo', 'totale'],
     ];
 
     /**

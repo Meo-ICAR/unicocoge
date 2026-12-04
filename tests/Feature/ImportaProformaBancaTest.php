@@ -13,6 +13,7 @@ use App\Services\ProformaBanca\ElencoProformaBanca;
 use App\Services\ProformaBanca\EsitoImportProformaBanca;
 use App\Services\ProformaBanca\ImportaProformaBanca;
 use App\Services\ProformaBanca\LettoreProformaBanca;
+use App\Services\ProformaBanca\ModelliProformaBanca;
 use App\Services\ProformaBanca\RigaLettaDallAi;
 use App\Services\ProformaBanca\RigaProformaBanca;
 use Database\Seeders\ProformaBancaDocumentTypeSeeder;
@@ -32,6 +33,8 @@ use Unico\Core\Enums\DocumentStatus;
 use Unico\Core\Filament\RelationManagers\DocumentsRelationManager;
 use Unico\Core\Models\Document;
 use Unico\Core\Models\DocumentType;
+use Unico\Core\SharePoint\GraphTransport;
+use Unico\Core\SharePoint\SharePointUploader;
 
 class ImportaProformaBancaTest extends TestCase
 {
@@ -156,7 +159,7 @@ class ImportaProformaBancaTest extends TestCase
         $this->assertSame('79302092', $righe[0]->codicePratica);
         $this->assertSame(211.0, $righe[0]->importo);
 
-        $modelli = new \App\Services\ProformaBanca\ModelliProformaBanca;
+        $modelli = new ModelliProformaBanca;
         $this->assertSame('fucino', $modelli->riconosci('FUCINO FINANCE SPA ...'));
         $fucino = $modelli->leggiTesto("FUCINO FINANCE SPA\nIOSUB ELENA                    CLM: 33.360,00 % Provv.:  7,0020039099    2.335,20\n");
         $this->assertSame('20039099', $fucino[0]->codicePratica);
@@ -176,7 +179,7 @@ class ImportaProformaBancaTest extends TestCase
         DB::table('clientis')->insert(['name' => 'Banca Finta', 'piva' => '01234567892', 'is_dummy' => true]);
         config(['unico-core.sharepoint.drive_id' => 'DRIVE1']);
 
-        $graph = new class implements \Unico\Core\SharePoint\GraphTransport
+        $graph = new class implements GraphTransport
         {
             public array $post = [];
 
@@ -193,7 +196,7 @@ class ImportaProformaBancaTest extends TestCase
             }
         };
 
-        $cartelle = new \App\Services\ProformaBanca\CartelleProformaSharePoint(new \Unico\Core\SharePoint\SharePointUploader($graph), $graph);
+        $cartelle = new CartelleProformaSharePoint(new SharePointUploader($graph), $graph);
         $esito = $cartelle->creaPerBanche($cartelle->banche());
 
         $this->assertSame(['Banca Alfa'], $esito['create']);
@@ -244,6 +247,34 @@ class ImportaProformaBancaTest extends TestCase
 
         $this->assertCount(1, $righe);
         $this->assertSame(['BK-1', 'Rossi', 'Mario', 150.5], [$righe[0]->codicePratica, $righe[0]->cognome, $righe[0]->nome, $righe[0]->importo]);
+    }
+
+    public function test_compass_excel_with_title_rows_and_a_total_row_is_read_for_both_commission_columns(): void
+    {
+        config(['excel.temporary_files.local_path' => sys_get_temp_dir()]);
+
+        foreach (['Compensi di intermediazione' => 991.06, 'Extra Provvigione' => 561.6] as $colonna => $importo) {
+            $xlsx = Excel::raw(new class($colonna, $importo) implements FromArray
+            {
+                public function __construct(private readonly string $colonna, private readonly float $importo) {}
+
+                public function array(): array
+                {
+                    return [
+                        ['Novembre 2026'],
+                        ['[455367] - RACES FINANCE SRL'],
+                        ['Codice Pratica', 'Triangolazione', 'Rinnovo', 'Data Perfezionamento', 'Nominativi', 'Codice Fiscale', 'Prod', 'Montante', 'Finanziato', $this->colonna],
+                        [390018, null, null, '17/11/2026', 'LANZILLOTTA ELENA', 'LNZLNE48C66D086P', '5M2', 18720, 9515.66, $this->importo],
+                        [null, null, null, null, null, null, null, 18720, 9515.66, $this->importo],
+                    ];
+                }
+            }, ExcelWriter::XLSX);
+
+            $righe = (new LettoreProformaBanca)->leggi($xlsx, 'compass.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+            $this->assertCount(1, $righe, $colonna);
+            $this->assertSame(['390018', 'LNZLNE48C66D086P', 'LANZILLOTTA', 'ELENA', $importo], [$righe[0]->codicePratica, $righe[0]->codiceFiscale, $righe[0]->cognome, $righe[0]->nome, $righe[0]->importo], $colonna);
+        }
     }
 
     public function test_the_ai_answer_is_deserialized_into_rows_that_pass_validation(): void
