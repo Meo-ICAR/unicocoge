@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 use Unico\Core\Models\Cliente as CoreCliente;
 use Unico\Core\Models\Document;
 
@@ -56,12 +55,6 @@ class Clienti extends CoreCliente
         parent::booted();
         static::addGlobalScope('order_by_name', function ($builder) {
             $builder->orderBy('name');
-        });
-
-        static::creating(function ($clienti) {
-            if (empty($clienti->id)) {
-                $clienti->id = (string) Str::uuid();
-            }
         });
     }
 
