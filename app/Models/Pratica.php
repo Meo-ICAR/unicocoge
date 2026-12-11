@@ -4,10 +4,54 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Unico\Core\Models\Pratica as CorePratica;
 
 class Pratica extends CorePratica
 {
+    /**
+     * Prima di ogni salvataggio la colonna di testo `pratiches.stato_pratica` (legacy, con chiave esterna su `pratiches_statos`) si
+     * riallinea a `pratica_stato_id`, che resta la fonte: import da MediaFacile, form e assegnazioni dirette danno così lo stesso stato
+     * sia in `stato_pratica` sia nel join con `pratica_stati`. Se lo stato manca in `pratiches_statos` lo si aggiunge, per non
+     * violare la chiave esterna.
+     */
+    protected static function booted(): void
+    {
+        parent::booted();
+
+        static::saving(function (self $pratica): void {
+            static $haColonnaTesto = null;
+            $haColonnaTesto ??= Schema::hasColumn('pratiches', 'stato_pratica');
+
+            if (! $haColonnaTesto) {
+                return;
+            }
+
+            if ($pratica->isDirty('pratica_stato_id')) {
+                $pratica->unsetRelation('stato');
+            }
+
+            $stato = $pratica->stato;
+            $codice = $stato?->codice;
+
+            if (($pratica->attributes['stato_pratica'] ?? null) === $codice) {
+                return;
+            }
+
+            if ($codice !== null && Schema::hasTable('pratiches_statos')) {
+                DB::table('pratiches_statos')->insertOrIgnore([
+                    'stato_pratica' => $codice,
+                    'isrejected' => (int) (bool) $stato->is_rejected,
+                    'isworking' => (int) (bool) $stato->is_working,
+                    'isestingued' => 0,
+                ]);
+            }
+
+            $pratica->attributes['stato_pratica'] = $codice;
+        });
+    }
+
     /**
      * The attributes that should be cast.
      *
