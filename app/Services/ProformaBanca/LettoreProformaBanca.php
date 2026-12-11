@@ -33,7 +33,7 @@ class LettoreProformaBanca
         'cognome' => ['cognome', 'cognomecliente'],
         'nome' => ['nome', 'nomecliente'],
         'nominativo' => ['nominativo', 'nominativi', 'cliente', 'intestatario', 'richiedente', 'denominazione'],
-        'importo' => ['provvigione', 'provvigioni', 'extraprovvigione', 'compenso', 'compensidiintermediazione', 'importoprovvigione', 'importocompenso', 'commissione', 'commissioni', 'importo', 'totale'],
+        'importo' => ['provvigione', 'provvigioni', 'extraprovvigione', 'compenso', 'compensi', 'compensidiintermediazione', 'importoprovvigione', 'importocompenso', 'commissione', 'commissioni', 'importo', 'totale'],
     ];
 
     /**
@@ -153,6 +153,10 @@ class LettoreProformaBanca
         foreach ($tabella as $i => $riga) {
             $candidata = $this->mappaColonne($riga);
 
+            if (isset($candidata['importo']) && ! isset($candidata['nominativo']) && ! isset($candidata['cognome']) && ! isset($candidata['codice_pratica'])) {
+                $candidata = $this->conNominativoSenzaIntestazione($candidata, $riga, $tabella[$i + 1] ?? []);
+            }
+
             if (isset($candidata['importo']) && count($candidata) >= 2) {
                 $mappa = $candidata;
                 $indice = $i;
@@ -183,6 +187,29 @@ class LettoreProformaBanca
         }
 
         return $righe;
+    }
+
+    /**
+     * Alcuni riepiloghi (es. Compass) mettono il nominativo in una colonna finale senza intestazione.
+     *
+     * @param  array<string, int>  $mappa
+     * @param  list<mixed>  $intestazioni
+     * @param  list<mixed>  $primaRiga
+     * @return array<string, int>
+     */
+    private function conNominativoSenzaIntestazione(array $mappa, array $intestazioni, array $primaRiga): array
+    {
+        foreach ($primaRiga as $colonna => $valore) {
+            $senzaIntestazione = trim((string) ($intestazioni[$colonna] ?? '')) === '';
+
+            if ($senzaIntestazione && preg_match('/^[\pL\' \.]{3,}$/u', trim((string) $valore)) === 1) {
+                $mappa['nominativo'] = (int) $colonna;
+
+                break;
+            }
+        }
+
+        return $mappa;
     }
 
     /**

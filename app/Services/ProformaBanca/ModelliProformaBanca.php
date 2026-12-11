@@ -117,7 +117,7 @@ class ModelliProformaBanca
     /** @return list<?RigaProformaBanca> «5053880 STORNO BUZZERIO ARMANDO -1.916,64 €» */
     private function capitalfin(string $testo): array
     {
-        preg_match_all('/^\s*(\d{6,8})\s+(.+?)\s+(-?[\d.]+,\d{2})\s*€\s*$/mu', $testo, $m, PREG_SET_ORDER);
+        preg_match_all('/^\s*(\d{6,8})\s+(.+?)\s+(-?[\d.]+,\d{2})\s*€?\s*$/mu', $testo, $m, PREG_SET_ORDER);
 
         return array_map(fn (array $r): ?RigaProformaBanca => RigaProformaBanca::da(['codice_pratica' => $r[1], 'cognome' => $r[2], 'importo' => $r[3]]), $m);
     }
