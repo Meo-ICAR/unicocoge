@@ -34,15 +34,12 @@ class FornitoreResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $n =
-            Fornitore::where('isdipendente', false)
-                ->where(function ($query) {
-                    $query
-                        ->where('is_active', true)
-                        ->whereNull('email')
-                        ->orWhere('email', '');
-                })
-                ->count();
+        $n = Fornitore::where('isdipendente', false)
+            ->where('is_active', true)
+            ->where(fn ($query) => $query->whereNull('email')->orWhere('email', ''))
+            ->where(fn ($query) => $query->whereNull('enasarco')->orWhere('enasarco', '!=', 'no'))
+            ->count();
+
         if ($n > 0) {
             return $n;
         }
@@ -52,7 +49,7 @@ class FornitoreResource extends Resource
 
     public static function getNavigationBadgeTooltip(): Htmlable|string|null
     {
-        return 'Produttori senza email';
+        return 'Produttori attivi senza email e con Enasarco diverso da no';
     }
 
     public static function getNavigationBadgeAction(): ?Action
