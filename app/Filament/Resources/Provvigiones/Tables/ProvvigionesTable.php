@@ -203,6 +203,25 @@ class ProvvigionesTable
                     ->multiple()
                     ->default(['Inserito', 'Sospeso'])
                     ->placeholder('Tutti gli stati'),
+                SelectFilter::make('enasarco')
+                    ->label('Enasarco produttore')
+                    ->options([
+                        'no' => 'No',
+                        'monomandatario' => 'Monomandatario',
+                        'plurimandatario' => 'Plurimandatario',
+                        'societa' => 'Società',
+                    ])
+                    ->multiple()
+                    ->default(['monomandatario', 'plurimandatario', 'societa'])
+                    ->placeholder('Tutti')
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['values'] ?? [],
+                        fn (Builder $query, array $valori): Builder => $query->where(
+                            fn (Builder $query) => $query
+                                ->whereDoesntHave('fornitore')
+                                ->orWhereHas('fornitore', fn (Builder $fornitore) => $fornitore->whereIn('enasarco', $valori))
+                        )
+                    )),
                 SelectFilter::make('coordinamento')
                     ->options([
                         1 => 'Si',
