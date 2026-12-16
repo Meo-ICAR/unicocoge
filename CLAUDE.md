@@ -9,7 +9,7 @@ Questa app fa parte di una suite che condivide il database `core` e la libreria 
 - **unicooam**: compliance e organigramma (Dipendenti con i ruoli in `employee_roles`, documenti e scadenziario, OAM/IVASS, audit). I ruoli della suite si definiscono qui.
 - **unicobpm**: BPM e coordinatore. Processi con RACI che chiamano via API le altre app (`config/services.php`, `apps`) e reagiscono a eventi esterni.
 - **unico-core**: libreria comune per schema condiviso, documenti, email, firma, accesso e bridge `/api/commands`.
-- Fuori da questo contesto, da non toccare: unicogdpr, ShareSync, backups3.
+- Anche unicogdpr, ShareSync e backups3 sono ora modificabili, come le altre app.
 
 Regole valide in tutte le app:
 - Lo schema condiviso si cambia solo in unico-core (migration con `unico-core:migrate`, protette da `hasTable`/`hasColumn`); le app non alterano a mano le tabelle del core. Id sempre interi.
